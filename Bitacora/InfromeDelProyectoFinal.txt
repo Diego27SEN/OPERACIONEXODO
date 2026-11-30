@@ -1,0 +1,237 @@
+================================================================================
+              INFORME FINAL DEL PROYECTO — "OPERACIÓN ÉXODO"
+================================================================================
+
+Autor: Diego27SEN (equipo de desarrollo)
+Motor: Unreal Engine 5.7
+Lenguaje de gameplay: Blueprints (100 % — sin código C++ propio)
+Fecha del informe: 30 de noviembre de 2026
+
+--------------------------------------------------------------------------------
+1. INTRODUCCIÓN
+--------------------------------------------------------------------------------
+
+"OPERACIÓN ÉXODO" es un prototipo de videojuego de disparos en tercera persona
+(TPS) con temática de zombis y supervivencia, construido sobre la plantilla
+"Third Person BP Game Template" de Unreal Engine 5.7.
+
+El proyecto sitúa al jugador en el papel de un soldado SWAT que debe sobrevivir
+en escenarios desérticos y laboratorios secretos, enfrentarse a distintos tipos
+de zombis y rescatar a un grupo de supervivientes. Toda la lógica de gameplay
+está implementada mediante Blueprints (no existe carpeta Source/ con módulos de
+juego compilados, salvo el stub generado por la plantilla).
+
+El juego cuenta con un flujo completo de juego: una pantalla de introducción, un
+menú principal, niveles jugables, una interfaz HUD con vida y resistencia, y
+pantallas de victoria y derrota. Incluye un personaje jugador con apuntado estilo
+"sobre el hombro", un sistema de armas (pistola y rifle con recarga), enemigos
+con inteligencia artificial (Behavior Trees y Blackboards), trampas de láser,
+triggers de daño y curación, cajas de munición y granadas, y un sistema de
+rescate de supervivientes con zona de extracción.
+
+El control de versiones se realiza con Git + Git LFS (los assets binarios .uasset
+y .umap se versionan mediante LFS).
+
+--------------------------------------------------------------------------------
+2. OBJETIVOS
+--------------------------------------------------------------------------------
+
+Los objetivos principales del proyecto son:
+
+  1. Desarrollar un prototipo jugable de TPS de supervivencia contra zombis
+     partiendo de la plantilla base de tercera persona de Unreal Engine.
+
+  2. Implementar un sistema de combate completo: equipar y guardar armas,
+     apuntado (aim) sobre el hombro estilo "Resident Evil", disparo por raycast
+     y recarga de munición.
+
+  3. Crear distintos tipos de enemigos (zombi común, furioso, ácido y jefe)
+     con inteligencia artificial basada en Perception (Pawn Sensing), Behavior
+     Trees y Blackboards.
+
+  4. Construir escenarios ambientados en un cañón/desierto y en laboratorios
+     secretos, con decoración, trampas y elementos interactivos.
+
+  5. Incorporar una mecánica de misión: rescatar a los supervivientes dispersos
+     por el nivel y llevarlos a la zona de extracción.
+
+  6. Dotar al juego de una interfaz completa (HUD, menú, intro, victoria y
+     derrota) con barras de vida y resistencia.
+
+--------------------------------------------------------------------------------
+3. DESARROLLO
+--------------------------------------------------------------------------------
+
+A continuación se describe la evolución del proyecto (reconstruida a partir del
+historial de commits de Git) y el estado actual de sus sistemas.
+
+3.1. Cronología del desarrollo (historial de Git)
+
+  - Primeras etapas: organización del proyecto, creación de materiales y
+    decoración básica de los niveles.
+  - Incorporación progresiva de decoración del desierto (cajas, barreras, rocas,
+    casas, torres de vigilancia, helicóptero, etc.).
+  - Creación de caminos secretos y ampliación del mapa.
+  - Implementación de las cajas de munición interactuables y animaciones.
+  - "Ajustes finales" y arreglo de animaciones.
+  - Avance en el cambio de armas: rifle y pistola.
+  - Sistema de balas en la interfaz y daños distintos por arma.
+  - Incorporación de los Supervivientes y del sistema de "Rescate de los
+    personajes".
+  - Fusión de ramas y finalización del mapa (pendiente de pulir).
+
+3.2. Personaje jugador (SWAT)
+
+  - Skeletal Mesh del soldado SWAT (agent_Swat) con su esqueleto, Anim Blueprint
+    y Blend Space de locomoción (BS_locomotion).
+  - Componentes: CapsuleComponent, Spring Arm (CameraBoom), cámara, Skeletal
+    Mesh de la pistola montada en socket, CharacterMovement.
+  - Estados: IsAiming (apuntado) e IsEquipped (arma equipada).
+  - Mecánicas implementadas:
+      * Movimiento (WASD), salto, correr, agacharse (crouch) y strafe.
+      * Apuntado (aim) con cámara sobre el hombro e interpolación (Timeline).
+      * Disparo por LineTrace con aplicación de daño (ApplyDamage) e impulso.
+      * Equipar/guardar armas con animaciones (Anim Montages).
+      * Recarga de munición (AM_Recarga_Pistola / AM_Recarga_Rifle).
+
+3.3. Arsenal
+
+  - Pistola: Skeletal Mesh "Pistola" con animaciones de idle, caminar, correr,
+    strafe, salto, agacharse, sacar/guardar arma y recarga.
+  - Rifle de asalto (M4A1): mesh, materiales y texturas, con un conjunto completo
+    de animaciones (disparo, recarga, sacar/guardar, caminar, correr, strafe,
+    salto, agacharse, apuntado).
+  - Granada: animaciones de lanzamiento (Toss_Grenade, AM_Agarrar, Button_Pushing).
+  - Mira: widget WBP_Crosshair (crosshair/HUD de apuntado).
+
+3.4. Inteligencia artificial de los enemigos
+
+  - Zombi común (BP_IA): usa Pawn Sensing (OnSeePawn) y un set de IA con
+    AIC_Enemigo + BT_Enemigo + BB_Enemigo + BTT_Wander. Persigue al jugador al
+    verlo y deambula de forma aleatoria.
+  - Zombi furioso (BP_IA_ZOmbie_Run): corredor, lógica en el Blueprint con
+    Pawn Sensing y solapamientos.
+  - Zombi ácido (BP_Acid_Zombie): IA completa con AIC_Acid_zombie + BT_Acid +
+    BB_Acid y las tareas BTT_LanzarAcido, BTT_PrintAtaqueFuerte y BTT_WanderAcid.
+    Cuenta con Anim Montage de ataque (AM_Zombie_Acid) y animación de mordisco.
+  - Zombi grande / jefe (BP_IA_Zombie_Grande): mesh Pumpkinhulk, controlado por
+    AIC_Zombie_Grande + BT_Zombie_Grande + BB_Zombie_Grande. Ataca mediante sphere
+    trace con ApplyDamage y reproduce el montage AM_Zombie_Grande_Attack (con los
+    notifies BeginAttackDamage / FinishAttack).
+
+3.5. Trampas, triggers e interactuables
+
+  - BP_LaserTrap / BP_LaserTrap2: trampas de láser que restan vida mediante
+    LineTraceSingle.
+  - BP_DamageTrigger: trigger que resta vida al entrar en contacto.
+  - BP_Health_trigger: trigger que suma vida.
+  - Botiquin: pickup de salud.
+  - BP_CajaMunicion: caja de munición interactuable.
+  - BP_CajaGranadas: caja de granadas interactuable.
+  - BP_Detonador: detonador interactuable.
+  - MuroObjetivo, Rejas y Zombie: elementos/actores colocables en escena.
+  - Kit de prototipado (LevelPrototyping): puertas (BP_DoorFrame), plataformas de
+    salto (BP_JumpPad) y dianas oscilantes (BP_WobbleTarget).
+
+3.6. Sistema de supervivientes y rescate
+
+  - Seis supervivientes (BP_Sobreviviente y BP_Sobreviviente_2..6), cada uno con
+    su malla, texturas y animación de saludo (Waving).
+  - BP_ZonaExtraccion: zona de extracción que permite completar la misión de
+    rescate de los personajes.
+
+3.7. Interfaz de usuario (UI)
+
+  - WBP_Intro: pantalla de introducción.
+  - WBP_MainMenu: menú principal.
+  - WBP_HUD_Jugador: HUD del jugador con barras de vida y resistencia.
+  - WBP_GameOver: pantalla de derrota.
+  - WBP_Victoria: pantalla de victoria.
+  - WBP_Crosshair: mira durante el apuntado.
+  - Sprites de UI: barra de vida (barraRojaDeSangreRoja), barra de resistencia
+    (barraVerdeColorEstaminaVerdeParaCorrer), logotipo "Operación Éxodo" y
+    sprite de personaje (Sprite_Valeria).
+
+3.8. Mapas y escenas
+
+  - INTRO_MAP: mapa de introducción (GameDefaultMap del juego final).
+  - MAIN_MENU_MAP: mapa del menú principal.
+  - GRAND_CANYON_PROTOTIPE: nivel principal (cañón/arena), el más trabajado.
+  - GRAND_CANYON: versión del cañón.
+  - LABORATORIOS: mapa con la mayor cantidad de trampas y triggers de curación.
+  - SECRET_LAB, SECRET_LAB_Prototipe, SECRET_LAB_MAP, SECRET_LAB_MAP1: variantes
+    del laboratorio secreto.
+  - Los mapas usan World Partition (actores externos y Data Layers).
+
+3.9. Decoración y arte
+
+  - DecoracionDesierto: gran cantidad de props de ambiente (cuarteles aliados,
+    campamento, barreras de hormigón, bidones, vallas/rejas, rocas y piedras,
+    muros de fortaleza, casas de adobe low-poly, helicóptero de ataque, cajas de
+    raciones, garajes soviéticos, torre de vigilancia de madera, sacos terreros,
+    cajas de munición y granadas).
+  - DecoracionLaboratorio y VFX_Particulas: carpetas creadas pero aún vacías
+    (reservadas para decoración de laboratorio y efectos de partículas).
+  - Texturas de arena y roca, materiales propios (MAT_Arena, MAT_Color,
+    MAT_Cristal, MAT_Espejo, Rock1).
+
+3.10. Configuración técnica
+
+  - RHI: DirectX 12 con Shader Model 6.
+  - Render: Lumen (GI), Ray Tracing, Substrate, Virtual Shadow Maps y Mesh
+    Distance Fields.
+  - Audio configurado a 48 000 Hz, pero sin assets de sonido todavía.
+  - Plugins declarados: ModelingToolsEditorMode (solo editor) y
+    GameplayStateTree.
+
+--------------------------------------------------------------------------------
+4. RESUMEN DE LO IMPLEMENTADO
+--------------------------------------------------------------------------------
+
+Sistemas y funcionalidades actualmente implementados en el proyecto:
+
+  [X] Personaje jugador SWAT en tercera persona con cámara orbital.
+  [X] Movimiento completo: caminar, correr, saltar, agacharse y strafe.
+  [X] Apuntado sobre el hombro (aim) con crosshair.
+  [X] Sistema de armas: pistola y rifle con equipar/guardar, disparo y recarga.
+  [X] Disparo por raycast con daño por arma e interfaz de munición.
+  [X] HUD con barras de vida y resistencia.
+  [X] Cuatro tipos de enemigos con IA (común, furioso, ácido y jefe/grande).
+  [X] Trampas de láser, triggers de daño y curación, botiquines.
+  [X] Cajas de munición y granadas interactuables, detonador.
+  [X] Sistema de rescate de seis supervivientes con zona de extracción.
+  [X] Flujo de juego completo: intro, menú principal, niveles, victoria y derrota.
+  [X] Escenarios de cañón/desierto y laboratorios con decoración abundante.
+  [X] Control de versiones con Git + LFS.
+
+Pendientes / deuda técnica detectados (no bloqueantes para el prototipo):
+
+  [ ] Pulido final del mapa (último commit: "Mapa terminado (falta pulir)").
+  [ ] El nombre del proyecto en Config/DefaultGame.ini sigue siendo
+      "Third Person BP Game Template".
+  [ ] El mapa de arranque del editor es un redirector en cadena
+      (Lvl_ThirdPerson -> GRAND_CANYON_PROTOTIPE -> SCENA).
+  [ ] Referencia /Game/IA/BTT_Atacar inexistente en el Behavior Tree del zombi
+      grande.
+  [ ] Sin audio (no hay SoundWave ni SoundCue en todo el proyecto).
+  [ ] Carpeta Content/Characters/ (maniquíes de la plantilla, ~125 MB) sin uso
+      aparente fuera de sí misma.
+  [ ] Algunas carpetas vacías reservadas (DecoracionLaboratorio, VFX_Particulas).
+  [ ] README.md de la raíz sin completar.
+
+--------------------------------------------------------------------------------
+5. CONCLUSIÓN
+--------------------------------------------------------------------------------
+
+"OPERACIÓN ÉXODO" es un prototipo funcional y completo en su núcleo de gameplay:
+cuenta con un personaje jugador controlable, combate con armas y recarga, enemigos
+con inteligencia artificial, trampas e interactuables, un sistema de misión de
+rescate y un flujo de juego de principio a fin (intro, menú, partida, victoria y
+derrota). Los principales puntos de mejora de cara a la siguiente iteración son
+el pulido final de los mapas, la corrección del nombre del proyecto, la reparación
+de referencias rotas, la incorporación de audio y la limpieza de assets heredados
+de la plantilla.
+
+--------------------------------------------------------------------------------
+                           FIN DEL INFORME
+================================================================================
